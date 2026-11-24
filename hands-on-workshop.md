@@ -135,9 +135,26 @@ that folder, and a **Deploy Numbat Bank** tutorial panel on the right.
    Prefer the terminal? `gcloud projects list` shows every project you can use, with its ID in the first
    column.
 
-   **Keep your project ID handy: you'll need it in the next step.** You don't need to set it in the
-   terminal. Antigravity runs in its own environment and can't see the terminal's gcloud settings, so
-   you'll give it the ID directly in your prompt (or pass it to `./deploy.sh`).
+4. Let Antigravity use your Google Cloud credentials and project. In the Cloud Shell terminal, run
+   these four lines, replacing `YOUR_PROJECT_ID` with the ID you just copied:
+
+```bash
+export PROJECT_ID=YOUR_PROJECT_ID
+export AGY_ADC_AUTH=true
+export CLOUDSDK_CORE_PROJECT=$PROJECT_ID
+export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
+```
+
+   What they do:
+
+   - `AGY_ADC_AUTH=true` tells Antigravity to call Google Cloud with your signed-in Application Default
+     Credentials (the login you authorised for Cloud Shell).
+   - `CLOUDSDK_CORE_PROJECT` sets the project for every `gcloud` command, including the ones Antigravity
+     runs.
+   - `GOOGLE_CLOUD_QUOTA_PROJECT` charges API usage and quota to your project.
+
+   They last for this terminal session only. If Cloud Shell restarts or you open a new terminal tab, run
+   them again. Keep your project ID handy: you'll use it in the next step too.
 
 > **Note:** prefer your normal Cloud Shell (it keeps your files and is already signed in)? Open Cloud
 > Shell from the console with the `>_` icon and run
@@ -169,8 +186,7 @@ Duration: 0:10:00
    Google Cloud project) and select your project.
 3. In the model picker under the chat box, choose **Gemini 3.1 Flash Lite**. It's the lowest-cost Gemini
    model, and running a deploy script doesn't need anything bigger.
-4. Paste this into the chat box, replacing `YOUR_PROJECT_ID` with the project ID from the previous step,
-   and send it. Always include the ID: Antigravity can't see the project set in the Cloud Shell terminal.
+4. Paste this into the chat box, replacing `YOUR_PROJECT_ID` with your project ID, and send it:
 
 ![Antigravity panel: paste the prompt, then pick Gemini 3.1 Flash Lite](images/antigravity-model.png)
 
@@ -183,8 +199,16 @@ Explain each step before you run it.
 
 ![Antigravity prompt with the project ID filled in, and the Send button](images/antigravity-prompt.png)
 
+5. Antigravity reads `AGENTS.md` and shows its plan: check authentication and project, verify billing,
+   then deploy. It explains each command and asks before running it.
+
+![Antigravity's plan after reading AGENTS.md, with the step 4 exports in the terminal below](images/antigravity-plan.png)
+
 `AGENTS.md` tells the agent exactly how to deploy: check you're signed in, confirm the project, run
 `./deploy.sh`, and never run `./destroy.sh` unless you ask. Read each command before you approve it.
+
+> **Note:** if Antigravity says your project is unset or you aren't signed in, check you ran the step 4
+> exports in this terminal, then start a new chat with the **+** button.
 
 > **Note:** Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
 > it is charged to the project you selected.

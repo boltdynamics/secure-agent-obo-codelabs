@@ -144,9 +144,25 @@ the terminal with <code>gcloud auth login --update-adc</code>. <code>deploy.sh</
 <p><img alt="Google Cloud console Welcome page with the Project ID highlighted" src="images/console-project-id.png" /></p>
 <p>Prefer the terminal? <code>gcloud projects list</code> shows every project you can use, with its ID in the first
    column.</p>
-<p><strong>Keep your project ID handy: you'll need it in the next step.</strong> You don't need to set it in the
-   terminal. Antigravity runs in its own environment and can't see the terminal's gcloud settings, so
-   you'll give it the ID directly in your prompt (or pass it to <code>./deploy.sh</code>).</p>
+<ol>
+<li>Let Antigravity use your Google Cloud credentials and project. In the Cloud Shell terminal, run
+   these four lines, replacing <code>YOUR_PROJECT_ID</code> with the ID you just copied:</li>
+</ol>
+<pre><code class="language-bash" translate="no">export PROJECT_ID=YOUR_PROJECT_ID
+export AGY_ADC_AUTH=true
+export CLOUDSDK_CORE_PROJECT=$PROJECT_ID
+export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
+</code></pre>
+<p>What they do:</p>
+<ul>
+<li><code>AGY_ADC_AUTH=true</code> tells Antigravity to call Google Cloud with your signed-in Application Default
+     Credentials (the login you authorised for Cloud Shell).</li>
+<li><code>CLOUDSDK_CORE_PROJECT</code> sets the project for every <code>gcloud</code> command, including the ones Antigravity
+     runs.</li>
+<li><code>GOOGLE_CLOUD_QUOTA_PROJECT</code> charges API usage and quota to your project.</li>
+</ul>
+<p>They last for this terminal session only. If Cloud Shell restarts or you open a new terminal tab, run
+   them again. Keep your project ID handy: you'll use it in the next step too.</p>
 <aside class="special"><p><strong>Note:</strong> prefer your normal Cloud Shell (it keeps your files and is already signed in)? Open Cloud
 Shell from the console with the <code>&gt;_</code> icon and run
 <code>git clone https://github.com/boltdynamics/secure-agent-obo.git &amp;&amp; cd secure-agent-obo</code> instead.</p></aside>
@@ -172,8 +188,7 @@ AGENTS.md         instructions for coding agents such as Antigravity
    Google Cloud project) and select your project.</li>
 <li>In the model picker under the chat box, choose <strong>Gemini 3.1 Flash Lite</strong>. It's the lowest-cost Gemini
    model, and running a deploy script doesn't need anything bigger.</li>
-<li>Paste this into the chat box, replacing <code>YOUR_PROJECT_ID</code> with the project ID from the previous step,
-   and send it. Always include the ID: Antigravity can't see the project set in the Cloud Shell terminal.</li>
+<li>Paste this into the chat box, replacing <code>YOUR_PROJECT_ID</code> with your project ID, and send it:</li>
 </ol>
 <p><img alt="Antigravity panel: paste the prompt, then pick Gemini 3.1 Flash Lite" src="images/antigravity-model.png" /></p>
 <pre><code>Read AGENTS.md, then deploy this app to my Google Cloud project YOUR_PROJECT_ID.
@@ -181,9 +196,16 @@ Explain each step before you run it.
 </code></pre>
 <p>With your project ID filled in, it looks like this. Click the arrow to send it:</p>
 <p><img alt="Antigravity prompt with the project ID filled in, and the Send button" src="images/antigravity-prompt.png" /></p>
+<ol>
+<li>Antigravity reads <code>AGENTS.md</code> and shows its plan: check authentication and project, verify billing,
+   then deploy. It explains each command and asks before running it.</li>
+</ol>
+<p><img alt="Antigravity's plan after reading AGENTS.md, with the step 4 exports in the terminal below" src="images/antigravity-plan.png" /></p>
 <p><code>AGENTS.md</code> tells the agent exactly how to deploy: check you're signed in, confirm the project, run
 <code>./deploy.sh</code>, and never run <code>./destroy.sh</code> unless you ask. Read each command before you approve it.</p>
-<aside class="special"><p><strong>Note:</strong> Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
+<aside class="special"><p><strong>Note:</strong> if Antigravity says your project is unset or you aren't signed in, check you ran the step 4
+exports in this terminal, then start a new chat with the <strong>+</strong> button.</p>
+<p><strong>Note:</strong> Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
 it is charged to the project you selected.</p></aside>
 <h2 is-upgraded>Option B: run it yourself</h2>
 <pre><code class="language-bash" translate="no">./deploy.sh YOUR_PROJECT_ID
