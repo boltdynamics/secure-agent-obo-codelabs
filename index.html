@@ -114,7 +114,7 @@ the customer's token to the authorisation server and gets back a new one:</p>
 <p><img alt="OBO sequence" src="images/obo-sequence.png" /></p>
       </google-codelab-step>
 
-      <google-codelab-step label="Open the code in Cloud Shell" duration="3">
+      <google-codelab-step label="Open the code in Cloud Shell" duration="5">
 <p>You don't need to install anything: Cloud Shell already has <code>gcloud</code>, <code>bq</code>, <code>docker</code> and <code>git</code>, and the
 deploy uses gcloud only (no Terraform).</p>
 <p>Click the button. Cloud Shell opens with the repo cloned and a tutorial panel on the right.</p>
@@ -133,8 +133,8 @@ deploy uses gcloud only (no Terraform).</p>
 <p>Cloud Shell opens with the repo cloned into <code>~/cloudshell_open/secure-agent-obo</code>, the terminal already in
 that folder, and a <strong>Deploy Numbat Bank</strong> tutorial panel on the right.</p>
 <p><img alt="Cloud Shell after Authorize: repo cloned, terminal open, tutorial panel on the right" src="images/cloudshell-ready.png" /></p>
-<aside class="special"><p><strong>Note:</strong> if you didn't tick <strong>Trust repo</strong>, or <code>gcloud auth list</code> shows no active account, sign in from
-the terminal with <code>gcloud auth login --update-adc</code>. <code>deploy.sh</code> also offers to do this for you.</p></aside>
+<aside class="special"><p><strong>Note:</strong> didn't tick <strong>Trust repo</strong>? You're in a temporary session with no credentials. Step 5 below
+signs you in anyway.</p></aside>
 <ol>
 <li>Find your <strong>project ID</strong>. Open the <a href="https://console.cloud.google.com/">Google Cloud console</a> in a new
    tab, check the project picker at the top shows the project you want to use, and copy the
@@ -162,7 +162,31 @@ export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
 <li><code>GOOGLE_CLOUD_QUOTA_PROJECT</code> charges API usage and quota to your project.</li>
 </ul>
 <p>They last for this terminal session only. If Cloud Shell restarts or you open a new terminal tab, run
-   them again. Keep your project ID handy: you'll use it in the next step too.</p>
+   them again. Keep your project ID handy: you'll use it on the next page too.</p>
+<ol>
+<li>Sign in once more so Antigravity can use your credentials. Cloud Shell's own sign-in works for
+   <code>gcloud</code>, but Antigravity reads Application Default Credentials (ADC), and this command saves them:</li>
+</ol>
+<pre><code class="language-bash" translate="no">gcloud auth login --update-adc
+</code></pre>
+<p>Cloud Shell says you're already authenticated and asks if you want to proceed anyway. Type <code>Y</code> and
+   press Enter.</p>
+<p><img alt="The exports from step 4, then gcloud auth login --update-adc, answering Y" src="images/cloudshell-adc-login.png" /></p>
+<p>The terminal prints a sign-in link and waits for a verification code. Open the link (hold Cmd on a Mac
+   or Ctrl elsewhere and click it).</p>
+<p><img alt="gcloud prints a sign-in link and waits for the verification code" src="images/cloudshell-adc-link.png" /></p>
+<p>In the browser tab that opens, check it shows the Google account you're using for the workshop, then
+   click <strong>Continue</strong>, then <strong>Allow</strong>.</p>
+<p><img alt="You're signing back in to Google Cloud SDK: click Continue" src="images/adc-signin-continue.png" /></p>
+<p><img alt="Google Cloud SDK wants access to your Google Account: click Allow" src="images/adc-signin-allow.png" /></p>
+<p>Click <strong>Copy</strong> to copy the verification code, go back to the Cloud Shell terminal, paste it and press
+   Enter.</p>
+<p><img alt="Sign in to the gcloud CLI: copy the verification code (hidden here)" src="images/adc-verification-code.png" /></p>
+<aside class="special"><p><strong>Warning:</strong> the verification code works like a password for your Google Cloud account. Paste it only
+into your own Cloud Shell terminal, and never into a chat, a screenshot or a slide.</p></aside>
+<p>You'll see <strong>Application Default Credentials (ADC) were updated</strong>, the account you're signed in as,
+   and your project from step 4. You're ready to deploy.</p>
+<p><img alt="ADC updated, signed in, current project set" src="images/cloudshell-adc-done.png" /></p>
 <aside class="special"><p><strong>Note:</strong> prefer your normal Cloud Shell (it keeps your files and is already signed in)? Open Cloud
 Shell from the console with the <code>&gt;_</code> icon and run
 <code>git clone https://github.com/boltdynamics/secure-agent-obo.git &amp;&amp; cd secure-agent-obo</code> instead.</p></aside>
@@ -204,7 +228,7 @@ Explain each step before you run it.
 <p><code>AGENTS.md</code> tells the agent exactly how to deploy: check you're signed in, confirm the project, run
 <code>./deploy.sh</code>, and never run <code>./destroy.sh</code> unless you ask. Read each command before you approve it.</p>
 <aside class="special"><p><strong>Note:</strong> if Antigravity says your project is unset or you aren't signed in, check you ran the step 4
-exports in this terminal, then start a new chat with the <strong>+</strong> button.</p>
+exports and the step 5 sign-in in this terminal, then start a new chat with the <strong>+</strong> button.</p>
 <p><strong>Note:</strong> Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
 it is charged to the project you selected.</p></aside>
 <h2 is-upgraded>Option B: run it yourself</h2>

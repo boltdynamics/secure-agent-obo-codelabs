@@ -97,7 +97,7 @@ The authorisation server enforces three rules before it issues it:
 
 
 ## Open the code in Cloud Shell
-Duration: 0:03:00
+Duration: 0:05:00
 
 You don't need to install anything: Cloud Shell already has `gcloud`, `bq`, `docker` and `git`, and the
 deploy uses gcloud only (no Terraform).
@@ -122,8 +122,8 @@ that folder, and a **Deploy Numbat Bank** tutorial panel on the right.
 
 ![Cloud Shell after Authorize: repo cloned, terminal open, tutorial panel on the right](images/cloudshell-ready.png)
 
-> **Note:** if you didn't tick **Trust repo**, or `gcloud auth list` shows no active account, sign in from
-> the terminal with `gcloud auth login --update-adc`. `deploy.sh` also offers to do this for you.
+> **Note:** didn't tick **Trust repo**? You're in a temporary session with no credentials. Step 5 below
+> signs you in anyway.
 
 3. Find your **project ID**. Open the [Google Cloud console](https://console.cloud.google.com/) in a new
    tab, check the project picker at the top shows the project you want to use, and copy the
@@ -154,7 +154,44 @@ export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
    - `GOOGLE_CLOUD_QUOTA_PROJECT` charges API usage and quota to your project.
 
    They last for this terminal session only. If Cloud Shell restarts or you open a new terminal tab, run
-   them again. Keep your project ID handy: you'll use it in the next step too.
+   them again. Keep your project ID handy: you'll use it on the next page too.
+
+5. Sign in once more so Antigravity can use your credentials. Cloud Shell's own sign-in works for
+   `gcloud`, but Antigravity reads Application Default Credentials (ADC), and this command saves them:
+
+```bash
+gcloud auth login --update-adc
+```
+
+   Cloud Shell says you're already authenticated and asks if you want to proceed anyway. Type `Y` and
+   press Enter.
+
+![The exports from step 4, then gcloud auth login --update-adc, answering Y](images/cloudshell-adc-login.png)
+
+   The terminal prints a sign-in link and waits for a verification code. Open the link (hold Cmd on a Mac
+   or Ctrl elsewhere and click it).
+
+![gcloud prints a sign-in link and waits for the verification code](images/cloudshell-adc-link.png)
+
+   In the browser tab that opens, check it shows the Google account you're using for the workshop, then
+   click **Continue**, then **Allow**.
+
+![You're signing back in to Google Cloud SDK: click Continue](images/adc-signin-continue.png)
+
+![Google Cloud SDK wants access to your Google Account: click Allow](images/adc-signin-allow.png)
+
+   Click **Copy** to copy the verification code, go back to the Cloud Shell terminal, paste it and press
+   Enter.
+
+![Sign in to the gcloud CLI: copy the verification code (hidden here)](images/adc-verification-code.png)
+
+> **Warning:** the verification code works like a password for your Google Cloud account. Paste it only
+> into your own Cloud Shell terminal, and never into a chat, a screenshot or a slide.
+
+   You'll see **Application Default Credentials (ADC) were updated**, the account you're signed in as,
+   and your project from step 4. You're ready to deploy.
+
+![ADC updated, signed in, current project set](images/cloudshell-adc-done.png)
 
 > **Note:** prefer your normal Cloud Shell (it keeps your files and is already signed in)? Open Cloud
 > Shell from the console with the `>_` icon and run
@@ -208,7 +245,7 @@ Explain each step before you run it.
 `./deploy.sh`, and never run `./destroy.sh` unless you ask. Read each command before you approve it.
 
 > **Note:** if Antigravity says your project is unset or you aren't signed in, check you ran the step 4
-> exports in this terminal, then start a new chat with the **+** button.
+> exports and the step 5 sign-in in this terminal, then start a new chat with the **+** button.
 
 > **Note:** Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
 > it is charged to the project you selected.
