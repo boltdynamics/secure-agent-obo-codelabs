@@ -179,6 +179,10 @@ Read AGENTS.md, then deploy this app to my Google Cloud project YOUR_PROJECT_ID.
 Explain each step before you run it.
 ```
 
+   With your project ID filled in, it looks like this. Click the arrow to send it:
+
+![Antigravity prompt with the project ID filled in, and the Send button](images/antigravity-prompt.png)
+
 `AGENTS.md` tells the agent exactly how to deploy: check you're signed in, confirm the project, run
 `./deploy.sh`, and never run `./destroy.sh` unless you ask. Read each command before you approve it.
 
