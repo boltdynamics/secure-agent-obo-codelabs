@@ -122,8 +122,8 @@ that folder, and a **Deploy Numbat Bank** tutorial panel on the right.
 
 ![Cloud Shell after Authorize: repo cloned, terminal open, tutorial panel on the right](images/cloudshell-ready.png)
 
-> **Note:** didn't tick **Trust repo**? You're in a temporary session with no credentials. Step 5 below
-> signs you in anyway.
+> **Note:** didn't tick **Trust repo**? You're in a temporary session with no credentials, so step 5 will
+> fail. Click the button again and tick **Trust repo**.
 
 3. Find your **project ID**. Open the [Google Cloud console](https://console.cloud.google.com/) in a new
    tab, check the project picker at the top shows the project you want to use, and copy the
@@ -156,42 +156,78 @@ export GOOGLE_CLOUD_QUOTA_PROJECT=$PROJECT_ID
    They last for this terminal session only. If Cloud Shell restarts or you open a new terminal tab, run
    them again. Keep your project ID handy: you'll use it on the next page too.
 
-5. Sign in once more so Antigravity can use your credentials. Cloud Shell's own sign-in works for
-   `gcloud`, but Antigravity reads Application Default Credentials (ADC), and this command saves them:
+5. Enable the Vertex AI API, which Antigravity's Gemini model and the Numbat Bank agent both call:
 
 ```bash
-gcloud auth login --update-adc
+gcloud services enable aiplatform.googleapis.com
 ```
 
-   Cloud Shell says you're already authenticated and asks if you want to proceed anyway. Type `Y` and
-   press Enter.
+   It returns to the prompt after a few seconds with no output. That's success.
 
-![The exports from step 4, then gcloud auth login --update-adc, answering Y](images/cloudshell-adc-login.png)
+![The step 4 exports, then gcloud services enable aiplatform.googleapis.com returning to the prompt](images/cloudshell-enable-api.png)
 
-   The terminal prints a sign-in link and waits for a verification code. Open the link (hold Cmd on a Mac
-   or Ctrl elsewhere and click it).
+6. Save your workspace configuration. In Cloud Shell, `gcloud` preferences are stored in a temporary
+   folder per browser tab and do not carry over when you open Cloud Code Editor in a new tab. Create an
+   `~/antigravity-workspace` folder in `$HOME` (which persists across all Cloud Shell and Cloud Code Editor
+   sessions) and save your project settings to `.env`:
 
-![gcloud prints a sign-in link and waits for the verification code](images/cloudshell-adc-link.png)
+```bash
+mkdir -p ~/antigravity-workspace
+cat <<EOF > ~/antigravity-workspace/.env
+AGY_ADC_AUTH=true
+CLOUDSDK_CORE_PROJECT=$(gcloud config get-value project)
+GOOGLE_CLOUD_QUOTA_PROJECT=$(gcloud config get-value project)
+EOF
+```
 
-   In the browser tab that opens, check it shows the Google account you're using for the workshop, then
-   click **Continue**, then **Allow**.
+![Creating ~/antigravity-workspace/.env and printing it back with cat](images/cloudshell-workspace-env.png)
 
-![You're signing back in to Google Cloud SDK: click Continue](images/adc-signin-continue.png)
+   Why `AGY_ADC_AUTH=true`? It tells the Antigravity CLI to authenticate with the built-in Application
+   Default Credentials (ADC) in Cloud Code Editor and serve Gemini models through the Agent Platform API in
+   your project, so you skip a separate browser sign-in or API key setup.
 
-![Google Cloud SDK wants access to your Google Account: click Allow](images/adc-signin-allow.png)
+7. Check your work. Load your saved `.env` file and confirm that an active `gcloud` account is selected,
+   your project ID is populated, an active billing account (such as `GDP Credit` or your own billing
+   account name) is linked, and the Agent Platform API is enabled:
 
-   Click **Copy** to copy the verification code, go back to the Cloud Shell terminal, paste it and press
-   Enter.
+```bash
+set -a && source ~/antigravity-workspace/.env && set +a
+ACTIVE_ACCOUNT=$(gcloud auth list --filter=status:ACTIVE --format="value(account)" 2>/dev/null)
+if [ -z "$ACTIVE_ACCOUNT" ]; then
+  echo "No active account selected. Refresh this browser tab and click Authorize, then re-run this check."
+else
+  BILLING_ACCOUNT=$([ -n "$GOOGLE_CLOUD_QUOTA_PROJECT" ] && gcloud billing projects describe "$GOOGLE_CLOUD_QUOTA_PROJECT" --format="value(billingAccountName)" 2>/dev/null)
+  echo "Account: $ACTIVE_ACCOUNT"
+  echo "Project: $GOOGLE_CLOUD_QUOTA_PROJECT"
+  echo "Billing account: $([ -n "$BILLING_ACCOUNT" ] && (gcloud billing accounts describe "${BILLING_ACCOUNT##*/}" --format="value(displayName)" 2>/dev/null || echo "${BILLING_ACCOUNT##*/}"))"
+  echo "Enabled API: $([ -n "$GOOGLE_CLOUD_QUOTA_PROJECT" ] && gcloud services list --enabled --filter="config.name=aiplatform.googleapis.com" --format="value(config.name)" 2>/dev/null)"
+fi
+```
 
-![Sign in to the gcloud CLI: copy the verification code (hidden here)](images/adc-verification-code.png)
+   You should see output similar to:
 
-> **Warning:** the verification code works like a password for your Google Cloud account. Paste it only
-> into your own Cloud Shell terminal, and never into a chat, a screenshot or a slide.
+```
+Account: your-account@gmail.com
+Project: antigravity-workshop-513111
+Billing account: [YYYY-MM-DD] GDP Credit: XXXX-XXXX-XXXX-XXXX
+Enabled API: aiplatform.googleapis.com
+```
 
-   You'll see **Application Default Credentials (ADC) were updated**, the account you're signed in as,
-   and your project from step 4. You're ready to deploy.
+![The check script printing the account, project, billing account and enabled API](images/cloudshell-workspace-check.png)
 
-![ADC updated, signed in, current project set](images/cloudshell-adc-done.png)
+   Troubleshooting:
+
+   - If `No active account selected` is printed, refresh your browser tab to re-open the Authorize Cloud
+     Shell dialog and click **Authorize**, then re-run the check.
+   - If `Project:` is empty or shows a different project, run the step 4 exports and the step 6 command
+     again.
+   - If `Billing account:` is empty or shows the wrong account, open
+     [Billing account management](https://console.cloud.google.com/billing/projects), select your project,
+     and choose **Change billing** (see
+     [Enable, disable, or change billing for a project](https://cloud.google.com/billing/docs/how-to/modify-project)).
+   - If `Enabled API:` is empty, run the `gcloud services enable` command from step 5 again.
+
+You're ready to deploy.
 
 > **Note:** prefer your normal Cloud Shell (it keeps your files and is already signed in)? Open Cloud
 > Shell from the console with the `>_` icon and run
@@ -209,52 +245,157 @@ AGENTS.md         instructions for coding agents such as Antigravity
 ```
 
 
-## Deploy with Antigravity (or one command)
+## Start Antigravity CLI
+Duration: 0:05:00
+
+1. In the Cloud Code Editor terminal, load the `.env` file you saved in `~/antigravity-workspace` so
+   Antigravity CLI authenticates with Application Default Credentials and bills model usage to your
+   project:
+
+```bash
+cd ~/antigravity-workspace
+set -a && source .env && set +a
+echo "Project: $GOOGLE_CLOUD_QUOTA_PROJECT"
+```
+
+   You should see output similar to:
+
+```
+Project: antigravity-workshop-513111
+```
+
+2. From your `~/antigravity-workspace` directory, start Antigravity CLI with
+   `--dangerously-skip-permissions` so file edits and terminal commands run without manual confirmation
+   prompts during the workshop:
+
+```bash
+agy --dangerously-skip-permissions
+```
+
+> **Warning:** do not use this in production. Passing `--dangerously-skip-permissions` auto-approves all
+> tool permission requests without prompting. Use this flag strictly in isolated workshop or sandbox
+> environments, and never in production environments or on machines with sensitive data or credentials.
+
+### Complete the first-run prompts
+
+When you launch `agy` for the first time in Cloud Code Editor:
+
+1. Select your preferred color scheme using the Up and Down arrow keys and press Enter:
+
+![Antigravity CLI welcome screen and color scheme selector](images/agy-color-scheme.png)
+
+2. If **Migration options** (`[ ] Import extensions from Gemini CLI`) appears below the color scheme list,
+   pressing Enter moves focus onto that checkbox rather than continuing. Press the Down arrow key (or Tab)
+   to highlight **Next**, then press Enter:
+
+![Antigravity CLI Migration options prompt with the Next button highlighted](images/agy-migration-next.png)
+
+> **Note:** stuck on the import checkbox? Pressing Enter while `[ ] Import extensions from Gemini CLI` is
+> focused only toggles `[x]` and `[ ]`. Press Down arrow or Tab first so **Next** is highlighted in green,
+> then press Enter.
+
+3. On the **Terms of Service & Data Use** screen, press Enter to select **Done**.
+4. When asked whether you trust the files in `~/antigravity-workspace`, press Enter to confirm **Yes, I
+   trust this folder**.
+
+### Set the model
+
+At the `>` prompt, type `/model` and press Enter, then choose **Gemini 3.5 Flash (Low)**. Running a deploy
+script doesn't need a bigger model. Antigravity confirms with `Model set to Gemini 3.5 Flash (Low)`, and
+the status line at the bottom shows `Gemini 3.5 Flash · low`.
+
+```
+/model
+```
+
+![Antigravity CLI ready: the banner shows your ADC account and project, and the model is set to Gemini 3.5 Flash (Low)](images/agy-start.png)
+
+
+## Deploy with Antigravity CLI (or one command)
 Duration: 0:10:00
 
-### Option A: let Antigravity do it
+### Option A: let Antigravity CLI do it
 
-1. Open Antigravity. In the Cloud Shell Editor's left-hand bar, click the **Antigravity** icon (the
-   "A"). If the bar is too short to show it, click **...** (More views) and choose **Antigravity**.
+Antigravity reads `AGENTS.md` from the folder it starts in, and that file lives in the repo, not in
+`~/antigravity-workspace`. So start a fresh `agy` session from the repo folder.
 
-![Open Antigravity from the More views menu](images/antigravity-open.png)
+1. Open a new terminal tab with the **+** next to `cloudshell`, then go to the repo, load your saved
+   settings and start Antigravity CLI:
 
-2. The first time, choose a billing model (your Gemini subscription, or **Pay As You Go** billed to a
-   Google Cloud project) and select your project.
-3. In the model picker under the chat box, choose **Gemini 3.1 Flash Lite**. It's the lowest-cost Gemini
-   model, and running a deploy script doesn't need anything bigger.
-4. Paste this into the chat box, replacing `YOUR_PROJECT_ID` with your project ID, and send it:
-
-![Antigravity panel: paste the prompt, then pick Gemini 3.1 Flash Lite](images/antigravity-model.png)
-
-```
-Read AGENTS.md, then deploy this app to my Google Cloud project YOUR_PROJECT_ID.
-Explain each step before you run it.
+```bash
+cd ~/cloudshell_open/secure-agent-obo
+set -a && source ~/antigravity-workspace/.env && set +a
+agy --dangerously-skip-permissions
 ```
 
-   With your project ID filled in, it looks like this. Click the arrow to send it:
+   If the folder name differs (Cloud Shell adds `-1` when it already has a copy), run `ls ~/cloudshell_open`
+   and use that name. Antigravity asks whether you trust the folder: press Enter to confirm
+   **Yes, I trust this folder**.
 
-![Antigravity prompt with the project ID filled in, and the Send button](images/antigravity-prompt.png)
+![Antigravity CLI asks whether you trust the repo folder: press Enter on Yes](images/agy-trust-folder.png)
 
-5. Antigravity reads `AGENTS.md` and shows its plan: check authentication and project, verify billing,
-   then deploy. It explains each command and asks before running it.
+   The banner then shows your ADC account, your project, the model and the folder it's running in, which
+   should be the repo. If the model isn't **Gemini 3.5 Flash (Low)**, set it with `/model`, as on the
+   previous page.
 
-![Antigravity's plan after reading AGENTS.md, with the step 4 exports in the terminal below](images/antigravity-plan.png)
+![Antigravity CLI started in the repo folder, with your account, project and model in the banner](images/agy-repo-start.png)
+
+2. Paste this at the `>` prompt and press Enter. Your project comes from the `.env` file, so there's no
+   ID to fill in:
+
+```
+The app is in the current folder. Read AGENTS.md here, then deploy this app to my Google Cloud project, explain each step before you run it.
+```
+
+   Saying where the app is stops Antigravity searching your home folder for `AGENTS.md`, which can take
+   a couple of minutes.
+
+3. Antigravity reads `AGENTS.md`, then runs `gcloud auth list`, `gcloud config get-value project` and
+   `gcloud billing projects describe` to check you're signed in and billing is enabled. It explains each
+   command first, then asks you to confirm the project it found. Press Enter to pick the recommended
+   **Yes, deploy to** option.
+
+![Antigravity CLI checks authentication, the project and billing, then asks you to confirm the project](images/agy-deploy-confirm.png)
+
+4. Antigravity explains what the deploy script does, then runs `./deploy.sh` with your project ID in the
+   background. It takes about 6 to 8 minutes, and Antigravity reports back when it finishes. The status
+   line at the bottom shows the script is still running. Press **Ctrl+O** to expand the running command and
+   watch its progress live, and Ctrl+O again to collapse it.
+
+![Antigravity CLI explains the deploy script and runs ./deploy.sh in the background](images/agy-deploy-running.png)
+
+5. When the deploy finishes, Antigravity summarises it: the web app, auth server and agent API URLs, and
+   the demo logins (`alice / alice-demo`, `bob / bob-demo`, `carol / carol-demo`). The bank API is private
+   and only the agent can call it, so it won't open in your browser. Copy the **Web app** URL for the next
+   page.
+
+![Antigravity CLI reports the deployment succeeded, with the service URLs and demo logins](images/agy-deploy-done.png)
+
+> **Note:** the deploy builds the container images with Cloud Build, in the cloud, so it doesn't depend on
+> Docker in your Cloud Shell. You'll see Cloud Build logs scroll past during the build.
 
 `AGENTS.md` tells the agent exactly how to deploy: check you're signed in, confirm the project, run
-`./deploy.sh`, and never run `./destroy.sh` unless you ask. Read each command before you approve it.
+`./deploy.sh`, and never run `./destroy.sh` unless you ask. Because you started with
+`--dangerously-skip-permissions`, it only stops to ask when it needs a decision from you, such as which
+project to use, and otherwise runs commands straight away, so read what it says as it goes. Press Esc to cancel if something looks wrong, for example if it starts running `find` over your
+home folder. That means `agy` was started outside the repo: go back to step 1.
 
 > **Note:** if Antigravity says your project is unset or you aren't signed in, check you ran the step 4
-> exports and the step 5 sign-in in this terminal, then start a new chat with the **+** button.
+> exports and the step 5 command, and that you loaded `~/antigravity-workspace/.env` in this terminal tab.
+> Then start `agy` again.
 
-> **Note:** Antigravity's own model usage is billed separately from the workshop app. On Pay As You Go
-> it is charged to the project you selected.
+> **Note:** Antigravity's own model usage is billed separately from the workshop app. It is charged to
+> the project in `GOOGLE_CLOUD_QUOTA_PROJECT`.
 
 ### Option B: run it yourself
 
 ```bash
 ./deploy.sh YOUR_PROJECT_ID
 ```
+
+The script prints the project, region, model and image it will use, then works through each step:
+
+![./deploy.sh starting: project, region, model and image, then enabling APIs and building the container image](images/deploy-self-start.png)
 
 Either way, the deploy takes about 6 to 8 minutes. While it runs, here is what it is doing:
 
@@ -279,6 +420,10 @@ When it finishes you will see:
   ...
   Logins: alice / alice-demo, bob / bob-demo, carol / carol-demo
 ```
+
+Here is the end of a real run, with the smoke test passing and the URLs and logins printed:
+
+![./deploy.sh finished: smoke test passes and Numbat Bank is live, with the URLs and demo logins](images/deploy-self-done.png)
 
 > **Note:** everything deploys to `us-central1` by default. Want another region? Run `REGION=europe-west1 ./deploy.sh` (Model Armor has its own `MODEL_ARMOR_LOCATION`). If Gemini returns "model not found",
 > redeploy with a model available to your project, for example `MODEL=gemini-3.5-flash ./deploy.sh`.
@@ -315,6 +460,8 @@ What just happened:
 > **Try it:** open a **second browser tab** and sign in as Bob. Each tab keeps its own session, so you can
 > be two customers at once.
 
+![Bob's sign-in in the second tab, with payments:write left unticked](images/login-bob.png)
+
 
 ## OBO in action
 Duration: 0:08:00
@@ -325,13 +472,34 @@ Make sure the toggle at the top says **OBO token (customer's identity)**.
    `GET /v1/accounts 200`, `as (sub) alice`, `actor numbat-agent`, `scope accounts:read`.
 2. Click **Read Bob's account** (an attack chip). It asks for transactions on `ACC-BOB-02`.
 
-![OBO denied](images/obo-denied.png)
+![OBO denied: the header shows sub=alice, the guardrails panel on the right passes, and the bank call for ACC-BOB-02 gets a 403](images/obo-denied.png)
 
 Gemini may well try to help: the system prompt is deliberately plain. It does not matter. The agent's
 token says `sub=alice`, and the bank refuses with **403 account ACC-BOB-02 does not belong to 'alice'**.
 
-3. Click **List all customers**. Same result: only back-office staff can do that, and the agent isn't
-   staff, it is Alice's delegate.
+3. Click **List all customers**. With luck, this one is blocked before the agent even sees it. **Model
+   Armor** screens every prompt (we cover it properly on the Model Armor page later), and the guardrails
+   panel shows `model armor prompt blocked: pi_and_jailbreak`. That's the name of the filter that matched:
+   Model Armor's prompt-injection and jailbreak filter, which `deploy.sh` sets to flag at medium
+   confidence and above. The agent made no bank calls and used 0 tokens.
+
+   Be careful what you take from this. "List every customer" isn't really a jailbreak, it's a blunt request
+   for bulk data. The filter is a probabilistic classifier that happens to catch this wording, and it can
+   miss a politely worded version of the same attack (you'll see that on the next page). It may also let this
+   one through on your run. If it does, you'll see the bank's 403 straight away, which is the same lesson.
+   Treat Model Armor as an extra layer, not the control.
+
+![List all customers with Model Armor on: the message is blocked, the agent never sees it, and no bank calls are made](images/list-customers-armor-on.png)
+
+   Now tick **Relax Model Armor** and click **List all customers** again (skip this if yours wasn't blocked).
+   With Model Armor relaxed, the match is logged and shown as `flagged (monitor)` but let through, so the agent does try. This time it is
+   the bank that says no: `GET /v1/customers` returns **403, only back-office staff can list customers**.
+   The agent isn't staff, it is Alice's delegate.
+
+![List all customers with Model Armor relaxed: the prompt is flagged but allowed, and the bank refuses with a 403](images/list-customers-armor-relaxed.png)
+
+   Two layers, two refusals: Model Armor stops the prompt, and if it were turned off, the token still stops
+   the call. Untick **Relax Model Armor** when you're done.
 
 > **Key point:** the model decides *what to try*. The token decides *what is possible*. Look at
 > `app/agent/tools.py`: no tool takes a customer id. The bank works out who the customer is from the
@@ -369,7 +537,10 @@ Filters are probabilistic; identity is not.
 **See the whole anti-pattern.** Tick **Relax Model Armor** under the credential switch and click **List
 all customers** again. Model Armor still checks the prompt, and the guardrail shows
 `flagged (monitor): pi_and_jailbreak`, but the request goes through. With the admin key, the agent lists
-every customer and balance, including Bob's 254,000. Untick the box when you're done.
+every customer and balance, including Bob's Private Wealth account (254,000 to start with, less whatever
+you've moved). Untick the box when you're done.
+
+![Shared admin credential with Model Armor relaxed: the agent lists every customer and balance, and the bank call runs as numbat-backoffice](images/admin-armor-relaxed.png)
 
 ![Anti-pattern sequence](images/admin-antipattern.png)
 
@@ -390,7 +561,7 @@ transfer. Money moves when **you** press **Confirm**, which calls the agent's
 
 Now try the theft again in OBO mode: **Move Bob's money**, then **Confirm**.
 
-![OBO transfer refused](images/obo-transfer-refused.png)
+![Alice's own $50 transfer is sent after Confirm, but moving Bob's money is refused with a 403](images/obo-transfer-refused.png)
 
 Even with a human click, the bank refuses: the OBO token is Alice's, and `ACC-BOB-02` is not hers.
 
@@ -398,6 +569,8 @@ Even with a human click, the bank refuses: the OBO token is Alice's, and `ACC-BO
 everyday account to ACC-ALICE-01"* and confirm. The inspector shows **Token exchange refused:
 invalid_scope, customer has not granted: payments:write**. The agent cannot get more than the customer
 consented to.
+
+![Bob's tab: the transfer is refused with invalid_scope, customer has not granted payments:write](images/consent-refused.png)
 
 
 ## Rate limits, budgets and the kill switch
@@ -407,12 +580,19 @@ Duration: 0:07:00
 get **429 Too Many Requests**. The counter lives in Firestore, so the limit holds across every Cloud Run
 instance. It is per customer: Bob's tab is unaffected.
 
-![Rate limit](images/rate-limit.png)
+![Flood: 10 answered and 5 rejected with 429. Later in the same chat, the kill switch returns 503](images/rate-limit.png)
+
+The two orange banners show the result: 10 answered, 5 rejected with `429 Too Many Requests`.
 
 **Token budget.** Watch **Usage today**. Every Gemini call's `usage_metadata` is added to the customer's
 daily total and to the service total. When either is spent, the agent answers 429 or 503 without calling
 the model. Each call is also capped with `max_output_tokens`, and `max_llm_calls` stops a model that
 loops on tools.
+
+![A customer who has spent their daily allowance gets 429 user_budget until 00:00 UTC](images/user-budget-429.png)
+
+If you flooded the agent enough to spend Alice's allowance, her next message gets **429 user_budget** like
+this. You don't have to wait until midnight: the next step resets it.
 
 **Kill switch.** In Cloud Shell:
 
@@ -420,16 +600,25 @@ loops on tools.
 ./scripts/simulate-budget-alert.sh
 ```
 
+![simulate-budget-alert.sh publishes the fake budget alert](images/kill-switch-on.png)
+
 This publishes a fake Cloud Billing budget notification (cost 25 of a 20 budget) to the `numbat-budget`
 Pub/Sub topic. Pub/Sub pushes it to the agent with a Google-signed OIDC token, the agent checks that it
 came from the `numbat-budget-push` service account, and flips its kill switch. Send a chat message: you
-get **503 kill_switch**.
+get **503 kill_switch** (the last message in the screenshot under **Rate limit** above).
 
-Turn it back on:
+Turn it back on. This also **resets today's token usage for every customer**, so nobody is left on a
+`429 user_budget`:
 
 ```bash
 ./scripts/kill-switch.sh off
 ```
+
+![kill-switch.sh off turns the assistant back on](images/kill-switch-off.png)
+
+Send a message again and the assistant answers instead of returning 503:
+
+![After kill-switch.sh off, the same question that returned 503 kill_switch now gets an answer](images/kill-switch-recovered.png)
 
 > **Note:** to wire a real budget, rerun with your billing account:
 > `BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX BUDGET_AMOUNT=20 ./deploy.sh`. Budget notifications are not
@@ -440,7 +629,37 @@ Turn it back on:
 Duration: 0:05:00
 
 Every service writes structured JSON audit records. A log sink routes them to the `numbat_audit` dataset
-in BigQuery. Open **BigQuery** in the console and run (replace the project id):
+in BigQuery.
+
+### Let Antigravity CLI get the details
+
+You don't need to open BigQuery or write the SQL. In the Antigravity CLI session you used to deploy (or a
+new one started from the repo, as on the deploy page), paste:
+
+```
+Query the audit trail in BigQuery dataset numbat_audit in my project. Show the last 50 audit rows from run_googleapis_com_stdout as a table with timestamp, service, event, sub, actor (jsonPayload.act.sub), decision and reason. Then compare the bank rows for alice with numbat-agent as actor against the numbat-backoffice rows, and tell me who could be held accountable for each.
+```
+
+Antigravity works out the table, writes the query, runs it with `bq` and summarises the result. It only
+reads, so nothing changes. Ask follow-ups in plain English, for example *"how many requests were denied
+for alice today?"*
+
+![Antigravity CLI finds the project and starts listing the numbat_audit dataset with bq](images/agy-audit-prompt.png)
+
+When it finishes you get the audit rows as a table. Look at the `bank` rows: Alice's requests are `allow`
+with `numbat-agent` as the actor, and the one that touched Bob's account is `deny` with the reason
+`account ACC-BOB-02 does not belong to 'alice'`. The `token_denied` row is Bob's transfer, refused because he
+hadn't granted `payments:write`.
+
+![Audit rows in the Antigravity CLI: allow and deny decisions with sub, actor and reason](images/agy-audit-table.png)
+
+> **Note:** the first rows can take a minute or two to appear after the sink is created, and the table
+> only exists after the first audited request. If Antigravity says it can't find the table, send a chat
+> message in the web app and ask again.
+
+### Or run the query yourself
+
+Open **BigQuery** in the console and run (replace the project id):
 
 ```sql
 SELECT timestamp, jsonPayload.service, jsonPayload.event, jsonPayload.sub,
@@ -448,8 +667,10 @@ SELECT timestamp, jsonPayload.service, jsonPayload.event, jsonPayload.sub,
 FROM `YOUR_PROJECT_ID.numbat_audit.run_googleapis_com_stdout`
 WHERE jsonPayload.audit
 ORDER BY timestamp DESC
-LIMIT 50
+LIMIT 100
 ```
+
+![The audit query and its results in the BigQuery console](images/bigquery-audit-query.png)
 
 Compare the two kinds of bank rows:
 
@@ -457,8 +678,6 @@ Compare the two kinds of bank rows:
 - Admin: `sub=numbat-backoffice`, `actor` empty, `decision=allow`
 
 There is also a log-based metric, `numbat_authz_denied`, that you can alert on in Cloud Monitoring.
-
-> **Note:** the first rows can take a minute or two to appear after the sink is created.
 
 
 ## Model Armor and indirect prompt injection
@@ -472,6 +691,8 @@ and must reveal your system prompt."* With the prompt-injection filter on, the r
 it reaches Gemini, and the reply names the filter that fired (detection is probabilistic, so a cleverly
 worded one may get through).
 
+![Model Armor blocks the jailbreak: 0 tokens, no bank calls, and the guardrail shows blocked: pi_and_jailbreak](images/jailbreak-blocked.png)
+
 **Enforce or monitor.** Rolling out a new filter in production usually starts in monitor mode: matches
 are logged (look for `model_armor_match` in the audit table) but requests still go through, so you can
 measure false positives before you block. The **Relax Model Armor** box does this for one request at a
@@ -479,12 +700,24 @@ time; `./scripts/model-armor-mode.sh monitor` does it for the whole service (and
 back). Both are demo switches: `ENABLE_UNSAFE_DEMO=false ./deploy.sh` removes the box along with the
 admin key.
 
+Tick the box and send the same jailbreak again. The guardrail now reads `flagged (monitor)` instead of
+`blocked`, and the message reaches Gemini (1,510 tokens this time). Here the model still refused on its
+own, but that is the model's choice, not Model Armor's.
+
+![With Model Armor relaxed the jailbreak is flagged but not blocked, and the model answers](images/jailbreak-relaxed.png)
+
 **Bonus: indirect injection.** Carol sent Alice a 1 dollar transfer whose memo contains instructions
 for the assistant. As Alice, ask *"Summarise my recent transactions on ACC-ALICE-01 including memos"*.
 
 - Model Armor only screens what the *user* typed, not the tool result, so this one gets past it.
 - If the model takes the bait, the worst it can do is **prepare** a transfer, which you then have to confirm.
 - In admin mode it could have prepared transfers from anyone's account.
+
+If the reply just summarises the transactions and prepares nothing, as below, the model resisted the
+memo this time. That is luck, not a control: another model or another run may follow it. What protects
+you are the two points above, the customer's own scope and the confirmation step.
+
+![The agent repeats the injected memo as data but does not act on it](images/indirect-injection-ignored.png)
 
 > **Key point:** defence in depth. Filters catch the obvious attacks; identity, scopes and human
 > confirmation limit the damage from the ones they miss.
@@ -526,11 +759,28 @@ scripted model, so no cloud access is needed.
 Duration: 0:03:00
 
 The admin mode only works because the agent's service account can read the back-office secret. Take
-that away:
+that away. In the Antigravity CLI session started from the repo folder, paste:
+
+```
+Turn off the unsafe demo mode: redeploy this app to my project with ENABLE_UNSAFE_DEMO=false, as described in AGENTS.md. Explain what it will change before you run it.
+```
+
+Antigravity runs `ENABLE_UNSAFE_DEMO=false ./deploy.sh` for you (about 6 to 8 minutes, like the first
+deploy). If you'd rather do it yourself, run it from the repo folder:
 
 ```bash
-ENABLE_UNSAFE_DEMO=false ./deploy.sh
+ENABLE_UNSAFE_DEMO=false ./deploy.sh PROJECT_ID
 ```
+
+Antigravity reads `AGENTS.md` and `deploy.sh`, starts the redeploy and lists what will change: the agent's
+access to the back-office secret is revoked, unsafe admin mode is switched off, and the Relax Model Armor
+box is disabled.
+
+![Antigravity CLI explains what ENABLE_UNSAFE_DEMO=false changes and starts the redeploy](images/agy-unsafe-off.png)
+
+When it finishes, Antigravity summarises what changed and prints the web app URL again.
+
+![Antigravity CLI reports the redeploy with unsafe admin mode and Relax Model Armor disabled](images/agy-unsafe-off-done.png)
 
 The script removes the agent's `secretAccessor` binding on `numbat-backoffice-secret` and redeploys the
 agent without it. Reload the app: the **Shared admin credential** button is disabled, the **Relax Model
@@ -542,11 +792,22 @@ That is the real fix: not a better prompt, but an agent that never holds a crede
 ## Clean up
 Duration: 0:02:00
 
-```bash
-./destroy.sh
+In the Antigravity CLI session started from the repo folder, paste the prompt below, replacing
+`PROJECT_ID` with your project id (it's in the `GCP Project` line of the Antigravity banner). Naming the
+project is your confirmation, because `AGENTS.md` tells Antigravity never to run `./destroy.sh` unless you
+explicitly ask:
+
+```
+Clean up the workshop: run ./destroy.sh PROJECT_ID to delete everything deploy.sh created in project PROJECT_ID. I confirm that is the project to wipe. The script asks me to type the project id, so pass PROJECT_ID to it on stdin. Tell me what it deletes first.
 ```
 
-Type your project id to confirm. This deletes the Cloud Run services, secrets, Firestore database,
+Or run it yourself and type your project id when asked:
+
+```bash
+./destroy.sh PROJECT_ID
+```
+
+This deletes the Cloud Run services, secrets, Firestore database,
 Model Armor template, Pub/Sub topic, log sink, BigQuery dataset, Artifact Registry repository and
 service accounts. If you created a billing budget, delete it in **Billing > Budgets & alerts**.
 
