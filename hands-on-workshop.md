@@ -395,7 +395,7 @@ home folder. That means `agy` was started outside the repo: go back to step 1.
 
 The script prints the project, region, model and image it will use, then works through each step:
 
-![./deploy.sh starting: project, region, model and image, then enabling APIs and building the container image](images/deploy-self-start.png)
+![./deploy.sh starting: project, region, model and image, then enabling APIs and building the container image with Cloud Build](images/deploy-self-start.png)
 
 Either way, the deploy takes about 6 to 8 minutes. While it runs, here is what it is doing:
 
@@ -782,9 +782,20 @@ When it finishes, Antigravity summarises what changed and prints the web app URL
 
 ![Antigravity CLI reports the redeploy with unsafe admin mode and Relax Model Armor disabled](images/agy-unsafe-off-done.png)
 
+If you ran the command yourself, it looks like this. The image is built with Cloud Build (look for
+`REMOTE BUILD OUTPUT`), then the services are redeployed:
+
+![Running ENABLE_UNSAFE_DEMO=false ./deploy.sh yourself: the image is built with Cloud Build](images/unsafe-off-self-start.png)
+
+It ends with the smoke test and the same URLs and logins:
+
+![The redeploy finishes with all services healthy and Numbat Bank live](images/unsafe-off-self-done.png)
+
 The script removes the agent's `secretAccessor` binding on `numbat-backoffice-secret` and redeploys the
 agent without it. Reload the app: the **Shared admin credential** button is disabled, the **Relax Model
 Armor** box is gone, and the API refuses both.
+
+![The app after the redeploy: the Shared admin credential button is greyed out and the Relax Model Armor box is gone](images/unsafe-off-app.png)
 
 That is the real fix: not a better prompt, but an agent that never holds a credential it shouldn't.
 
@@ -801,11 +812,21 @@ explicitly ask:
 Clean up the workshop: run ./destroy.sh PROJECT_ID to delete everything deploy.sh created in project PROJECT_ID. I confirm that is the project to wipe. The script asks me to type the project id, so pass PROJECT_ID to it on stdin. Tell me what it deletes first.
 ```
 
+Antigravity passes your project id to the script's confirmation prompt, lists everything it deletes (Cloud
+Run services, Pub/Sub, logging, BigQuery, Firestore, secrets, Model Armor and service accounts), then
+reports when it has finished.
+
+![Antigravity CLI runs destroy.sh and lists what it deletes](images/agy-cleanup.png)
+
 Or run it yourself and type your project id when asked:
 
 ```bash
 ./destroy.sh PROJECT_ID
 ```
+
+The script asks you to type the project id, then deletes each resource in turn:
+
+![Running destroy.sh yourself: confirm the project id, then each service, topic, sink and secret is deleted](images/destroy-self.png)
 
 This deletes the Cloud Run services, secrets, Firestore database,
 Model Armor template, Pub/Sub topic, log sink, BigQuery dataset, Artifact Registry repository and

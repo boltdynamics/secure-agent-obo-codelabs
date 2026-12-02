@@ -354,7 +354,7 @@ the project in <code>GOOGLE_CLOUD_QUOTA_PROJECT</code>.</p></aside>
 <pre><code class="language-bash" translate="no">./deploy.sh YOUR_PROJECT_ID
 </code></pre>
 <p>The script prints the project, region, model and image it will use, then works through each step:</p>
-<p><img alt="./deploy.sh starting: project, region, model and image, then enabling APIs and building the container image" src="images/deploy-self-start.png" /></p>
+<p><img alt="./deploy.sh starting: project, region, model and image, then enabling APIs and building the container image with Cloud Build" src="images/deploy-self-start.png" /></p>
 <p>Either way, the deploy takes about 6 to 8 minutes. While it runs, here is what it is doing:</p>
 <table>
 <thead>
@@ -662,9 +662,15 @@ box is disabled.</p>
 <p><img alt="Antigravity CLI explains what ENABLE_UNSAFE_DEMO=false changes and starts the redeploy" src="images/agy-unsafe-off.png" /></p>
 <p>When it finishes, Antigravity summarises what changed and prints the web app URL again.</p>
 <p><img alt="Antigravity CLI reports the redeploy with unsafe admin mode and Relax Model Armor disabled" src="images/agy-unsafe-off-done.png" /></p>
+<p>If you ran the command yourself, it looks like this. The image is built with Cloud Build (look for
+<code>REMOTE BUILD OUTPUT</code>), then the services are redeployed:</p>
+<p><img alt="Running ENABLE_UNSAFE_DEMO=false ./deploy.sh yourself: the image is built with Cloud Build" src="images/unsafe-off-self-start.png" /></p>
+<p>It ends with the smoke test and the same URLs and logins:</p>
+<p><img alt="The redeploy finishes with all services healthy and Numbat Bank live" src="images/unsafe-off-self-done.png" /></p>
 <p>The script removes the agent's <code>secretAccessor</code> binding on <code>numbat-backoffice-secret</code> and redeploys the
 agent without it. Reload the app: the <strong>Shared admin credential</strong> button is disabled, the <strong>Relax Model
 Armor</strong> box is gone, and the API refuses both.</p>
+<p><img alt="The app after the redeploy: the Shared admin credential button is greyed out and the Relax Model Armor box is gone" src="images/unsafe-off-app.png" /></p>
 <p>That is the real fix: not a better prompt, but an agent that never holds a credential it shouldn't.</p>
       </google-codelab-step>
 
@@ -675,9 +681,15 @@ project is your confirmation, because <code>AGENTS.md</code> tells Antigravity n
 explicitly ask:</p>
 <pre><code>Clean up the workshop: run ./destroy.sh PROJECT_ID to delete everything deploy.sh created in project PROJECT_ID. I confirm that is the project to wipe. The script asks me to type the project id, so pass PROJECT_ID to it on stdin. Tell me what it deletes first.
 </code></pre>
+<p>Antigravity passes your project id to the script's confirmation prompt, lists everything it deletes (Cloud
+Run services, Pub/Sub, logging, BigQuery, Firestore, secrets, Model Armor and service accounts), then
+reports when it has finished.</p>
+<p><img alt="Antigravity CLI runs destroy.sh and lists what it deletes" src="images/agy-cleanup.png" /></p>
 <p>Or run it yourself and type your project id when asked:</p>
 <pre><code class="language-bash" translate="no">./destroy.sh PROJECT_ID
 </code></pre>
+<p>The script asks you to type the project id, then deletes each resource in turn:</p>
+<p><img alt="Running destroy.sh yourself: confirm the project id, then each service, topic, sink and secret is deleted" src="images/destroy-self.png" /></p>
 <p>This deletes the Cloud Run services, secrets, Firestore database,
 Model Armor template, Pub/Sub topic, log sink, BigQuery dataset, Artifact Registry repository and
 service accounts. If you created a billing budget, delete it in <strong>Billing &gt; Budgets &amp; alerts</strong>.</p>
